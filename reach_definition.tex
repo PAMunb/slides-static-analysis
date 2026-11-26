@@ -7,9 +7,13 @@
   \vskip+1.5em
   
   \begin{itemize}
-   \item Application in different areas, including {\color{blue}tainted analysis}.
+   \item An assignment (definition) $[x := a]^\ell$ {\color{blue}reaches} a program
+     point $p$ if there is a path from $\ell$ to $p$ along which \texttt{x} is
+     not reassigned~\cite{ppa-book}. \pause
+   \item Forward, \emph{may} analysis (meet operator: $\cup$).
+   \item Application in different areas, including {\color{blue}taint analysis}.
    \item Allows the construction of \emph{def-use} and \emph{use-def} chains. These
-     chains facilitate several optmizing transformations. 
+     chains facilitate several optimizing transformations. 
   \end{itemize}
 \end{frame}
 
@@ -17,14 +21,23 @@
   \frametitle{Reaching Definitions Algorithm}
 
   \begin{block}{Informal definition}
-   For every vertice \texttt{(from, to)} in the control flow,
-   we check if \texttt{assignment(v, exp) := to} holds (\texttt{to} is
-   an assignment).\pause If this is the case, we remove all sets of  definitions that
-   assign a value to \texttt{v} ({\color{blue}Kill}) from the abstraction, and expose a new
-   definition of \texttt{v} at statement \texttt{to} ({\color{blue}Gen}).
-   If \texttt{to} is not a definition (an assignment), than we just propagate the
-   sets of definitions that arrive at \texttt{to}.
-  \end{block} 
+   Every block $B^\ell$ has a transfer function. If $B^\ell$ is an assignment
+   $[x := a]^\ell$, it removes from the abstract value all definitions of
+   \texttt{x} ({\color{blue}Kill}) and exposes the new definition $(x, \ell)$
+   ({\color{blue}Gen}).\pause{} Otherwise, it just propagates
+   the definitions that reach it.
+  \end{block}
+
+  \pause
+
+  \begin{center}
+  \begin{tabular}{|l|l|l|}
+    \hline
+    $B^\ell$ & $kill_{RD}(B^\ell)$ & $gen_{RD}(B^\ell)$ \\ \hline
+    $[x := a]^\ell$ & $\{(x, ?)\} \cup \{(x, \ell') \mid B^{\ell'} \text{ assigns } x\}$ & $\{(x, \ell)\}$ \\ \hline
+    $[b]^\ell$, $[\mathbf{skip}]^\ell$ & $\emptyset$ & $\emptyset$ \\ \hline
+  \end{tabular}
+  \end{center}
 \end{frame}
 
 \begin{frame}[fragile]
@@ -32,8 +45,12 @@
 
   \begin{block}{Equations}
     \begin{itemize}
-    \item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-    \item $In(s) = \bigcup_p Out(p), p \in pred(s), s \in stmts$
+    \item $RD_{exit}(\ell) = (RD_{entry}(\ell) \setminus kill_{RD}(B^\ell)) \cup gen_{RD}(B^\ell)$  
+    \item $RD_{entry}(\ell) = \begin{cases}
+        \{(x, ?) \mid x \in FV(S_\star)\} & \text{if } \ell = init(S_\star) \\
+        \bigcup \{RD_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\} & \text{otherwise}
+      \end{cases}$
+    \item[] {\scriptsize $(x, ?)$: $x$ may be uninitialized. For simplicity, the tables omit these pairs.}
     \end{itemize}
   \end{block}
 
@@ -43,14 +60,13 @@
 \begin{small}
 \begin{verbatim}
 // initialization
-Out(Start) = {};
-for(s in stmts) do Out(s) = {} 
+for(l in Lab*) do RD_exit(l) = {}
 
-while(changes to any out occurs) do  
-//do until achieving a fixed point
-  for(s in stmts)
-    // compute In(s) 
-    // compute Out(s)   
+while(any RD_exit(l) changes) do
+// until achieving a fixed point
+  for(l in Lab*)
+    // compute RD_entry(l)
+    // compute RD_exit(l)
 \end{verbatim}
 \end{small}
 \end{block}
@@ -66,8 +82,8 @@ while(changes to any out occurs) do
 \begin{minipage}{8cm}
     \begin{block}{Equations}
     \begin{itemize}
-        \item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-	    \item $In(s) = \bigcup_p Out(p), p \in pred(s), s \in stmts$
+        \item $RD_{exit}(\ell) = (RD_{entry}(\ell) \setminus kill_{RD}(B^\ell)) \cup gen_{RD}(B^\ell)$  
+	    \item $RD_{entry}(\ell) = \bigcup \{RD_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\}$, \; $\ell \neq init(S_\star)$
     \end{itemize}
     \end{block}
 \end{minipage}
@@ -85,7 +101,7 @@ while(changes to any out occurs) do
 	   \begin{table}[]
 \begin{tabular}{|l|l|l|}
 \hline
-n & IN{[}n{]} & OUT{[}n{]} \\ \hline
+$\ell$ & $RD_{entry}(\ell)$ & $RD_{exit}(\ell)$ \\ \hline
 1  & \pause \{ \}            & \pause \{(y,1)\} \\ \hline
 2  & \pause \{(y,1)\}        & \pause \{(y,1), (z,2)\} \\ \hline
 3  & \pause \{(y,1), (z,2)\} & \pause \{(y,1), (z,2)\} \\ \hline
@@ -114,11 +130,11 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 		\begin{column}[T]{.6\textwidth}
 	\begin{center}
 		\begin{scriptsize}
-			\begin{minipage}{8cm}
+			\begin{minipage}{\linewidth}
 				\begin{block}{Equations}
 					\begin{itemize}
-						\item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-						\item $In(s) = \bigcup_p Out(p), p \in pred(s), s \in stmts$
+						\item $RD_{exit}(\ell) = (RD_{entry}(\ell) \setminus kill_{RD}(B^\ell)) \cup gen_{RD}(B^\ell)$  
+						\item $RD_{entry}(\ell) = \bigcup \{RD_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\}$, \; $\ell \neq init(S_\star)$
 					\end{itemize}
 				\end{block}
 			\end{minipage}
@@ -132,7 +148,7 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 			\hline			
 			\multicolumn{3}{|c|}{Iteration 1}\\
 			\hline
-			n & IN{[}n{]} & OUT{[}n{]} \\ \hline
+			$\ell$ & $RD_{entry}(\ell)$ & $RD_{exit}(\ell)$ \\ \hline
 			1  & \{ \}            & \{(y,1)\} \\ \hline
 			2  & \{(y,1)\}        & \{(y,1), (z,2)\} \\ \hline
 			3  & \{(y,1), (z,2)\} & \{(y,1), (z,2)\} \\ \hline
@@ -156,7 +172,7 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 				\begin{table}[]
 					\begin{tabular}{|l|l|l|}
 						\hline
-						n  & IN{[}n{]} & OUT{[}n{]} \\ \hline
+						$\ell$ & $RD_{entry}(\ell)$ & $RD_{exit}(\ell)$ \\ \hline
 						1  & \pause \{ \}                          & \pause \{(y,1)\} \\ \hline
 						2  & \pause \{(y,1)\}                      & \pause \{(y,1), (z,2)\} \\ \hline
 						3  & \pause \{(y,1), (z,2), (y,5), (z,4)\} & \pause \{(y,1), (z,2), (y,5), (z,4)\} \\ \hline
@@ -185,11 +201,11 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 		\begin{column}[T]{.4\textwidth}
 			\begin{center}
 				\begin{tiny}
-					\begin{minipage}{8cm}
+					\begin{minipage}{\linewidth}
 						\begin{block}{Equations}
 							\begin{itemize}
-								\item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-								\item $In(s) = \bigcup_p Out(p), p \in pred(s), s \in stmts$
+								\item $RD_{exit}(\ell) = (RD_{entry}(\ell) \setminus kill_{RD}(B^\ell)) \cup gen_{RD}(B^\ell)$  
+								\item $RD_{entry}(\ell) = \bigcup \{RD_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\}$, \; $\ell \neq init(S_\star)$
 							\end{itemize}
 						\end{block}
 					\end{minipage}
@@ -203,7 +219,7 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 						\hline			
 						\multicolumn{3}{|c|}{Iteration 2}\\
 						\hline
-						n  & IN{[}n{]} & OUT{[}n{]} \\ \hline
+						$\ell$ & $RD_{entry}(\ell)$ & $RD_{exit}(\ell)$ \\ \hline
 						1  & \{ \}                          & \{(y,1)\} \\ \hline
 						2  & \{(y,1)\}                      & \{(y,1), (z,2)\} \\ \hline
 						3  & \{(y,1), (z,2), (y,5), (z,4)\} & \{(y,1), (z,2), (y,5), (z,4)\} \\ \hline
@@ -227,7 +243,7 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 				\begin{table}[]
 					\begin{tabular}{|l|l|l|}
 						\hline
-						n  & IN{[}n{]} & OUT{[}n{]} \\ \hline
+						$\ell$ & $RD_{entry}(\ell)$ & $RD_{exit}(\ell)$ \\ \hline
 						1  & \pause \{ \}                          & \pause \{(y,1)\} \\ \hline
 						2  & \pause \{(y,1)\}                      & \pause \{(y,1), (z,2)\} \\ \hline
 						3  & \pause \{(y,1), (z,2), (y,5), (z,4)\} & \pause \{(y,1), (z,2), (y,5), (z,4)\} \\ \hline
@@ -256,11 +272,11 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 		\begin{column}[T]{.4\textwidth}
 			\begin{center}
 				\begin{tiny}
-					\begin{minipage}{8cm}
+					\begin{minipage}{\linewidth}
 						\begin{block}{Equations}
 							\begin{itemize}
-								\item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-								\item $In(s) = \bigcup_p Out(p), p \in pred(s), s \in stmts$
+								\item $RD_{exit}(\ell) = (RD_{entry}(\ell) \setminus kill_{RD}(B^\ell)) \cup gen_{RD}(B^\ell)$  
+								\item $RD_{entry}(\ell) = \bigcup \{RD_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\}$, \; $\ell \neq init(S_\star)$
 							\end{itemize}
 						\end{block}
 					\end{minipage}
@@ -274,7 +290,7 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 						\hline			
 						\multicolumn{3}{|c|}{Iteration 2}\\
 						\hline
-						n  & IN{[}n{]} & OUT{[}n{]} \\ \hline
+						$\ell$ & $RD_{entry}(\ell)$ & $RD_{exit}(\ell)$ \\ \hline
 						1  & \{ \}                          & \{(y,1)\} \\ \hline
 						2  & \{(y,1)\}                      & \{(y,1), (z,2)\} \\ \hline
 						3  & \{(y,1), (z,2), (y,5), (z,4)\} & \{(y,1), (z,2), (y,5), (z,4)\} \\ \hline
@@ -298,7 +314,7 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 				\begin{table}[]
 					\begin{tabular}{|l|l|l|}
 						\hline
-						n  & IN{[}n{]} & OUT{[}n{]} \\ \hline
+						$\ell$ & $RD_{entry}(\ell)$ & $RD_{exit}(\ell)$ \\ \hline
 						1  & \{ \}                          & \{(y,1)\} \\ \hline
 						2  & \{(y,1)\}                      & \{(y,1), (z,2)\} \\ \hline
 						3  & \{(y,1), (z,2), (y,5), (z,4)\} & \{(y,1), (z,2), (y,5), (z,4)\} \\ \hline

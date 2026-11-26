@@ -23,7 +23,7 @@
   Questions:
 
   \begin{itemize}
-   \item what is the ``shape'' of the {\color{blue}abstraction} data type ? \pause
+   \item what is the {\color{blue}abstract domain} (the ``shape'' of the data we compute)? \pause
    \item what {\color{blue}meet} operator is the best fit for our problem?
    \item what {\color{blue}CFG} should we use (forward or backward)?   
    \item how would you define the {\color{blue}Gen} and {\color{blue}Kill} functions?   
@@ -36,13 +36,27 @@
   \frametitle{Available Expressions}
 
   \begin{block}{Informal definition}
-   For every vertice \texttt{(from, to)} in the control flow,
-   we check if \texttt{assignment(v, exp) := to} holds (\texttt{to} is
-   an assignment).\pause If this is the case, we remove all expressions that
-   use the variable \texttt{v} ({\color{blue}Kill}) from the abstraction. For every
-   statement, we include ({color{blue}Gen}) into the abstraction every (complex)
-   expression that uses a variable. 
-  \end{block} 
+   Every block $B^\ell$ {\color{blue}Gen}erates the non-trivial expressions it
+   evaluates. If $B^\ell$ is an assignment $[x := a]^\ell$, it also
+   {\color{blue}Kill}s every expression of the program that uses \texttt{x}.\pause{}
+   Since the assignment happens \emph{after} the evaluation of \texttt{a},
+   the subexpressions of \texttt{a} that use \texttt{x} are not generated
+   (e.g., \texttt{a := a + 1} does not generate \texttt{a + 1}).
+  \end{block}
+
+  \pause
+
+  \begin{center}
+  \begin{small}
+  \begin{tabular}{|l|l|l|}
+    \hline
+    $B^\ell$ & $kill_{AE}(B^\ell)$ & $gen_{AE}(B^\ell)$ \\ \hline
+    $[x := a]^\ell$ & $\{a' \in AExp_\star \mid x \in FV(a')\}$ & $\{a' \in AExp(a) \mid x \notin FV(a')\}$ \\ \hline
+    $[b]^\ell$ & $\emptyset$ & $AExp(b)$ \\ \hline
+    $[\mathbf{skip}]^\ell$ & $\emptyset$ & $\emptyset$ \\ \hline
+  \end{tabular}
+  \end{small}
+  \end{center}
 \end{frame}
 
 \begin{frame}[fragile]
@@ -50,8 +64,11 @@
 
   \begin{block}{Equations}
     \begin{itemize}
-    \item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-    \item $In(s) = \bigcap_p Out(p), p \in pred(s), s \in stmts$
+    \item $AE_{exit}(\ell) = (AE_{entry}(\ell) \setminus kill_{AE}(B^\ell)) \cup gen_{AE}(B^\ell)$  
+    \item $AE_{entry}(\ell) = \begin{cases}
+        \emptyset & \text{if } \ell = init(S_\star) \\
+        \bigcap \{AE_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\} & \text{otherwise}
+      \end{cases}$
     \end{itemize}
   \end{block}
 
@@ -61,13 +78,12 @@
 \begin{small}
 \begin{verbatim}
 // initialization
-Out(Start) = {};
-for(s in stmts) do Out(s) = U   // all complex expressions
+for(l in Lab*) do AE_exit(l) = AExp*
 
-while(changes to any out occur) do  
-  for(s in stmts)
-    // compute In(s) 
-    // compute Out(s)   
+while(any AE_exit(l) changes) do
+  for(l in Lab*)
+    // compute AE_entry(l)
+    // compute AE_exit(l)
 \end{verbatim}
 \end{small}
 \end{block}
@@ -105,8 +121,8 @@ while(y > a + b) do   (3)
 \begin{minipage}{8cm}
     \begin{block}{Equations}
     \begin{itemize}
-        \item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-	    \item $In(s) = \bigcap_p Out(p), p \in pred(s), s \in stmts$
+        \item $AE_{exit}(\ell) = (AE_{entry}(\ell) \setminus kill_{AE}(B^\ell)) \cup gen_{AE}(B^\ell)$  
+	    \item $AE_{entry}(\ell) = \bigcap \{AE_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\}$, \; $\ell \neq init(S_\star)$
     \end{itemize}
     \end{block}
 \end{minipage}
@@ -124,7 +140,7 @@ while(y > a + b) do   (3)
 	   \begin{table}[]
 \begin{tabular}{|l|l|l|}
 \hline
-n & IN{[}n{]} & OUT{[}n{]} \\ \hline
+$\ell$ & $AE_{entry}(\ell)$ & $AE_{exit}(\ell)$ \\ \hline
 1  &  \{ \}               & \{ a + b \}        \pause \\ \hline
 2  &  \{ a + b \}         & \{ a + b, a * b \} \pause \\ \hline
 3  &  \{ a + b, a * b \}  & \{ a + b, a * b \} \pause \\ \hline
@@ -149,8 +165,8 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 \begin{minipage}{8cm}
     \begin{block}{Equations}
     \begin{itemize}
-        \item $Out(s) = Gen(s) \cup (In(s) - Kill(s))$  
-	    \item $In(s) = \bigcap_p Out(p), p \in pred(s), s \in stmts$
+        \item $AE_{exit}(\ell) = (AE_{entry}(\ell) \setminus kill_{AE}(B^\ell)) \cup gen_{AE}(B^\ell)$  
+	    \item $AE_{entry}(\ell) = \bigcap \{AE_{exit}(\ell') \mid (\ell', \ell) \in flow(S_\star)\}$, \; $\ell \neq init(S_\star)$
     \end{itemize}
     \end{block}
 \end{minipage}
@@ -168,7 +184,7 @@ n & IN{[}n{]} & OUT{[}n{]} \\ \hline
 	   \begin{table}[]
 \begin{tabular}{|l|l|l|}
 \hline
-n & IN{[}n{]} & OUT{[}n{]} \\ \hline
+$\ell$ & $AE_{entry}(\ell)$ & $AE_{exit}(\ell)$ \\ \hline
 1  &  \{ \}        & \{ a + b \}        \pause \\ \hline
 2  &  \{ a + b \}  & \{ a + b, a * b \} \pause \\ \hline
 3  &  \{ a + b \}  & \{ a + b \}        \pause \\ \hline

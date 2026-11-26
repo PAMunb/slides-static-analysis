@@ -3,11 +3,39 @@
 \end{frame}
 
 \begin{frame}
+  \frametitle{From the equations to the implementation}
+
+  In the implementation we work with a CFG of statements and
+  the usual $In$/$Out$ notation~\cite{df-book}:
+
+  \vskip+1em
+
+  \begin{center}
+  \begin{tabular}{|l|l|}
+    \hline
+    PPA~\cite{ppa-book} & Implementation~\cite{df-book} \\ \hline
+    label $\ell$ / block $B^\ell$ & statement $s$ \\ \hline
+    $A_{entry}(\ell)$, $A_{exit}(\ell)$ & $In(s)$, $Out(s)$ \\ \hline
+    $(\ell', \ell) \in flow(S_\star)$ & $\ell' \in pred(s)$ \\ \hline
+    $(\ell', \ell) \in flow^R(S_\star)$ & $\ell' \in succ(s)$ \\ \hline
+    $kill_A(B^\ell)$, $gen_A(B^\ell)$ & $Kill(s)$, $Gen(s)$ \\ \hline
+  \end{tabular}
+  \end{center}
+
+  \vskip+1em
+
+  \begin{itemize}
+   \item Forward: $Out(s) = Gen(s) \cup (In(s) \setminus Kill(s))$, \; $In(s) = \bigsqcup_{p \in pred(s)} Out(p)$
+   \item Backward: $In(s) = Gen(s) \cup (Out(s) \setminus Kill(s))$, \; $Out(s) = \bigsqcup_{p \in succ(s)} In(p)$
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
   \frametitle{Project}
 
   \begin{enumerate}[G1]
    \item Dead Variable Analysis
    \item Very Busy Expressions Analysis
-   \item Optmizations (e.g., constant propagation and dead code elimination) 
+   \item Optimizations (e.g., constant propagation and dead code elimination) 
   \end{enumerate}
 \end{frame}

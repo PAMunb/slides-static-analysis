@@ -1,0 +1,54 @@
+\begin{frame}
+  \frametitle{Summary: kill and gen}
+
+  \begin{scriptsize}
+  \begin{center}
+  \begin{tabular}{|l|l|l|l|}
+    \hline
+     & $kill_A([x := a]^\ell)$ & $gen_A([x := a]^\ell)$ & $gen_A([b]^\ell)$ \\ \hline
+    RD & $\{(x, ?)\} \cup \{(x, \ell') \mid B^{\ell'} \text{ assigns } x\}$ & $\{(x, \ell)\}$ & $\emptyset$ \\ \hline
+    AE & $\{a' \in AExp_\star \mid x \in FV(a')\}$ & $\{a' \in AExp(a) \mid x \notin FV(a')\}$ & $AExp(b)$ \\ \hline
+    LV & $\{x\}$ & $FV(a)$ & $FV(b)$ \\ \hline
+    VB & $\{a' \in AExp_\star \mid x \in FV(a')\}$ & $AExp(a)$ & $AExp(b)$ \\ \hline
+  \end{tabular}
+  \end{center}
+  \end{scriptsize}
+
+  \vskip+1em
+
+  \begin{itemize}
+   \item $kill_A([b]^\ell) = kill_A([\mathbf{skip}]^\ell) = gen_A([\mathbf{skip}]^\ell) = \emptyset$ for all analyses.
+   \item Note the difference between AE and VB in $gen_A([x := a]^\ell)$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{Summary: the four analyses (monotone framework)}
+
+  \begin{scriptsize}
+  \begin{center}
+  \begin{tabular}{|l|c|c|c|c|c|c|}
+    \hline
+     & Direction & May/Must & $\sqcup$ & $F$ & $E$ & $\iota$ \\ \hline
+    RD & forward  & may  & $\cup$ & $flow(S_\star)$   & $\{init(S_\star)\}$ & $\{(x, ?) \mid x \in FV(S_\star)\}$ \\ \hline
+    AE & forward  & must & $\cap$ & $flow(S_\star)$   & $\{init(S_\star)\}$ & $\emptyset$ \\ \hline
+    LV & backward & may  & $\cup$ & $flow^R(S_\star)$ & $final(S_\star)$    & $\emptyset$ \\ \hline
+    VB & backward & must & $\cap$ & $flow^R(S_\star)$ & $final(S_\star)$    & $\emptyset$ \\ \hline
+  \end{tabular}
+  \end{center}
+  \end{scriptsize}
+
+  \pause
+
+  \begin{block}{Equations (all four analyses)}
+   \begin{small}
+   \[ A_\circ(\ell) = \bigsqcup \{A_\bullet(\ell') \mid (\ell', \ell) \in F\} \sqcup \iota_E^\ell
+      \quad \text{where } \iota_E^\ell = \begin{cases} \iota & \text{if } \ell \in E \\ \bot & \text{otherwise} \end{cases} \]
+   \[ A_\bullet(\ell) = (A_\circ(\ell) \setminus kill_A(B^\ell)) \cup gen_A(B^\ell) \]
+   \end{small}
+   \begin{itemize}
+    \item forward: $A_\circ = A_{entry}$ and $A_\bullet = A_{exit}$
+    \item backward: $A_\circ = A_{exit}$ and $A_\bullet = A_{entry}$
+   \end{itemize}
+  \end{block}
+\end{frame}

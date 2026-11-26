@@ -1,5 +1,5 @@
 \begin{frame}
-  \frametitle{(Section 1.1) Program Analysis}
+  \frametitle{Program Analysis}
 
   \begin{block}{Goal}
     Predict {\color{blue}safe} and {\color{blue}computable approximations} of the possible
@@ -15,7 +15,7 @@
 \end{frame}
 
 \begin{frame}
-  \frametitle{(Section 1.2) The While Language}
+  \frametitle{The While Language}
 
   \begin{block}{Features}
     \begin{itemize}
@@ -26,31 +26,139 @@
     \end{itemize}
   \end{block}
 
-  \begin{itemize}
-    \item running example: reaching definitions. 
-  \end{itemize}
 \end{frame}
 
 \begin{frame}
-  \frametitle{(Section 1.4) An introduction to DataFlow Analysis}
+  \frametitle{The While Language: Syntax}
+
+  \begin{block}{Abstract syntax~\cite{ppa-book}}
+  \begin{columns}[T]
+  \column{0.45\textwidth}
+   \[
+   \begin{array}{rcl}
+     a & ::= & x \\
+       & \mid & n \\
+       & \mid & a_1 \; op_a \; a_2 \\[6pt]
+     b & ::= & \mathbf{true} \\
+       & \mid & \mathbf{false} \\
+       & \mid & \mathbf{not} \; b \\
+       & \mid & b_1 \; op_b \; b_2 \\
+       & \mid & a_1 \; op_r \; a_2
+   \end{array}
+   \]
+  \column{0.55\textwidth}
+   \[
+   \begin{array}{rcl}
+     S & ::= & [x := a]^\ell \\
+       & \mid & [\mathbf{skip}]^\ell \\
+       & \mid & S_1 ; S_2 \\
+       & \mid & \mathbf{if} \; [b]^\ell \; \mathbf{then} \; S_1 \; \mathbf{else} \; S_2 \\
+       & \mid & \mathbf{while} \; [b]^\ell \; \mathbf{do} \; S
+   \end{array}
+   \]
+  \end{columns}
+  \end{block}
+
+  %% \begin{small}
+  %% \begin{itemize}
+  %%  \item $a \in AExp$ (arithmetic expressions), $b \in BExp$ (boolean expressions),
+  %%    $S \in Stmt$ (statements)
+  %%  \item $x \in Var$, $n \in Num$, $\ell \in Lab$
+  %%  \item $op_a$ (arithmetic), $op_b$ (boolean), and $op_r$ (relational) operators
+  %% \end{itemize}
+  %% \end{small}
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{The While Language: Example}
+
+  \begin{block}{Factorial (labeled program)}
+\begin{minted}[escapeinside=||, fontsize=\normalsize, xleftmargin=2em]{pascal}
+[y := x]|$^1$|;
+[z := 1]|$^2$|;
+while [y > 1]|$^3$| do (
+    [z := z * y]|$^4$|;
+    [y := y - 1]|$^5$|
+);
+[y := 0]|$^6$|
+\end{minted}
+  \end{block}
+
+\end{frame}
+
+\begin{frame}
+  \frametitle{An introduction to DataFlow Analysis}
 
   \begin{enumerate}
-    \item The program is modeled as a (control-flow) graph: the nodes are the
+    \item The program is modeled as a (control-flow) graph: the nodes are
   the elementary blocks (statements) and the edges describe how the
   control might pass from one statement to another.
 
     \item We define functions to every node, so that data flow information
-      can be computed using pairs of \emph{Gen} and \emph{Kill} abstractions---considering the
-      information produced in the previou(s) node(s). What should we do
-      at merge nodes?
+      can be computed using pairs of \emph{Gen} and \emph{Kill} functions---considering the
+      information produced in the previous node(s).
   \end{enumerate}
 
+  \pause
+
+
+\end{frame}
+
+\begin{frame}[fragile]
+  \frametitle{The While Language: Example}
+
+  \begin{columns}[T]
+  \column{0.5\textwidth}
+  \begin{block}{Factorial (labeled program)}
+\begin{minted}[escapeinside=||, fontsize=\small, xleftmargin=0.5em]{pascal}
+[y := x]|$^1$|;
+[z := 1]|$^2$|;
+while [y > 1]|$^3$| do (
+    [z := z * y]|$^4$|;
+    [y := y - 1]|$^5$|
+);
+[y := 0]|$^6$|
+\end{minted}
+  \end{block}
+  \column{0.5\textwidth}
+  \begin{block}{Control flow graph}
+   \centering
+   \input{images/cfg01}
+  \end{block}
+  \end{columns}
+\end{frame}
+
+\begin{frame}
+
+  \begin{alertblock}{Question}
+    What should we do at merge nodes?
+  \end{alertblock}
+
   \pause Computing a solution for a dataflow problem often
-  requires multiple iteractions, where every new iteration
+  requires multiple iterations, where every new iteration
   provides a better approximation (monotone framework).
   The iteration continues until achieving a {\color{blue}fixpoint}.
   \pause $f(s) = s$
-  
+
+\end{frame}
+\begin{frame}
+  \frametitle{Designing a dataflow analysis}
+
+  \begin{center}
+  \small
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{lll}
+    \textbf{Decision} & \textbf{Options} & \textbf{e.g., Reaching Definitions} \\ \hline
+    \pause {\color{blue}Abstract domain}   & sets of \ldots           & pairs $(x, \ell)$ \\
+    \pause {\color{blue}Direction}         & forward / backward       & forward \\
+    \pause {\color{blue}Meet operator}     & $\cup$ (may) / $\cap$ (must) & $\cup$ \\
+    \pause {\color{blue}Transfer function} & $kill$ and $gen$         & per block $B^\ell$ \\
+    \pause {\color{blue}Initial value}     & $\emptyset$ / universal set & $\emptyset$ \\
+  \end{tabular}
+  \end{center}
+
+  \vskip+1em
+  {\scriptsize Abstract domain: called \emph{property space} ($L$) in~\cite{ppa-book}.}
 \end{frame}
 
 \begin{frame}[fragile]
@@ -76,4 +184,48 @@ y := 0;           (6)
 \pause Control Flow Graph
 \input{images/cfg01}
 \end{columns}
+\end{frame}
+
+\newcommand{\notationbox}[4]{%
+  \only<#1>{%
+  \begin{tcolorbox}[colback=#2!6, colframe=#2!70!black, coltitle=white,
+                    fonttitle=\bfseries, title={#3}, arc=2mm]
+    #4
+  \end{tcolorbox}}}
+
+\begin{frame}
+  \frametitle{Notation (following~\cite{ppa-book})}
+
+  \begin{overlayarea}{\textwidth}{0.75\textheight}
+  \vspace*{1em}
+
+  \notationbox{1}{blue}{Program and labels: $S_\star$, $Lab_\star$}{
+    $S_\star$ is the program under analysis and $Lab_\star$ its set of labels. \\[4pt]
+    {\small e.g., factorial: $Lab_\star = \{1, 2, 3, 4, 5, 6\}$}}
+
+  \notationbox{2}{teal}{Elementary blocks: $B^\ell$}{
+    The block with label $\ell$: $[x := a]^\ell$, $[b]^\ell$, or $[\mathbf{skip}]^\ell$. \\[4pt]
+    {\small e.g., $B^3 = [y > 1]^3$, \; $B^4 = [z := z * y]^4$}}
+
+  \notationbox{3}{orange}{Initial and final labels: $init(S_\star)$, $final(S_\star)$}{
+    The label where execution starts, and the set of labels where it may end. \\[4pt]
+    {\small e.g., $init(S_\star) = 1$, \; $final(S_\star) = \{6\}$}}
+
+  \notationbox{4}{violet}{Control flow: $flow(S_\star)$, $flow^R(S_\star)$}{
+    The edges $(\ell, \ell')$ of the CFG, and the same edges reversed. \\[4pt]
+    {\small e.g., $flow(S_\star) = \{(1,2), (2,3), (3,4), (4,5), (5,3), (3,6)\}$}}
+
+  \notationbox{5}{red}{Free variables: $FV(a)$}{
+    The variables occurring in $a$. \\[4pt]
+    {\small e.g., $FV(z * y) = \{y, z\}$}}
+
+  \notationbox{6}{olive}{Arithmetic expressions: $AExp(a)$, $AExp_\star$}{
+    The non-trivial arithmetic (sub)expressions of $a$; all of them in $S_\star$. \\[4pt]
+    {\small e.g., $AExp(z * y) = \{z * y\}$, \; $AExp_\star = \{z * y, \; y - 1\}$}}
+
+  \notationbox{7}{brown}{Two sets per label: $A_{entry}(\ell)$, $A_{exit}(\ell)$}{
+    For each analysis $A$, the information at the entry and at the exit of $B^\ell$. \\[4pt]
+    {\small e.g., $RD_{entry}(3)$, \; $RD_{exit}(3)$}}
+
+  \end{overlayarea}
 \end{frame}
